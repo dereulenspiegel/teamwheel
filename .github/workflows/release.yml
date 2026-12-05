@@ -1,20 +1,5 @@
 name: Release
 
-# Runs when you push a CalVer tag:
-#
-#   git tag v2026.12.0
-#   git push origin v2026.12.0
-#
-# Versions are vYEAR.MONTH.N, for example v2026.12.0, v2026.12.1, v2027.1.0. N starts at 0
-# each month and goes up by one with every release that month. The format is also valid
-# SemVer, so tools that sort or compare versions handle it.
-#
-# Each run:
-#   1. checks the tag format
-#   2. runs the full CI (tests and a Docker build)
-#   3. pushes a multi-arch image to ghcr.io/<owner>/<repo> tagged 2026.12.0, 2026.12 and latest
-#   4. creates a GitHub release for the tag with binaries, checksums and generated notes
-
 on:
   push:
     tags: ["v*"]
@@ -39,7 +24,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          if [[ ! "$TAG" =~ ^v([0-9]{4})\.([1-9]|1[0-2])\.(0|[1-9][0-9]*)$ ]]; then
+          if [[ ! "$TAG" =~ ^v([0-9]{4})\.([1-9]|1[0-2])\.([1-9]+)[-.*]?$ ]]; then
             echo "::error::Tag '$TAG' is not CalVer vYYYY.M.N (e.g. v2026.12.0, no leading zeros)"
             exit 1
           fi
