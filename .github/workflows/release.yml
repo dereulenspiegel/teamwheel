@@ -94,7 +94,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           IMAGE: ghcr.io/${{ github.repository }}:${{ env.VERSION }}
         run: |
-          gh release create "$TAG" dist/* \
+          gh release create "$TAG" \
             --verify-tag \
             --title "$TAG" \
             --generate-notes \
