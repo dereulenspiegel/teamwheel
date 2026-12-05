@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"embed"
 	"fmt"
@@ -12,8 +13,11 @@ import (
 	"os/signal"
 	"path"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 //go:embed "public"
@@ -29,15 +33,31 @@ func defaultEnv(envName, defaultVal string) string {
 	return val
 }
 
+// version is set at build time: go build -ldflags "-X main.version=v2026.12.0"
+var version = "dev"
+
 var (
 	listenAddr           = defaultEnv("TEAMWHEEL_LISTENADDR", ":7079")
 	dataDir              = defaultEnv("TEAMWHEEL_DATADIR", "./data")
-	maxDataDirSizeString = defaultEnv("TEAMWHEEL_DATADIR_SIZE", "20MB")
+	maxDataDirSizeString = defaultEnv("TEAMWHEEL_DATADIR_SIZE", "20000000")
+	maxDataDirSize       = must(strconv.Atoi(maxDataDirSizeString))
 
 	logger = slog.Default()
+
+	cleanupSignals = make(chan interface{})
+	lastCleanUp    time.Time
 )
 
+func must[E any](res E, err error) E {
+	if err != nil {
+		panic(err)
+	}
+	return res
+}
+
 func main() {
+	ctx, ctxCancel := context.WithCancel(context.Background())
+	defer ctxCancel()
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, syscall.SIGTERM, syscall.SIGINT)
 
@@ -64,7 +84,17 @@ func main() {
 			Handler: mux,
 			Addr:    listenAddr,
 		}
-		logger.Info("Listening", "addr", listenAddr)
+		lastCleanUp = time.Now()
+		go cleanUpJob(ctx, logger)
+
+		go func() {
+			cleanupTimer := time.NewTicker(time.Minute * 65)
+			for range cleanupTimer.C {
+				sendCleanupSignal()
+			}
+		}()
+
+		logger.Info("Listening", "addr", listenAddr, "version", version)
 		if err := server.ListenAndServe(); err != http.ErrServerClosed {
 			logger.Error("http server failed", "err", err)
 		}
@@ -115,6 +145,8 @@ func writeSession(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+	sendCleanupSignal()
+
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -135,6 +167,7 @@ func getSession(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		logger.Error("failed to write session to connection", "filePath", sessionPath, "err", err)
 	}
+	sendCleanupSignal()
 }
 
 func randomID() string {
@@ -149,4 +182,78 @@ func randomID() string {
 		bytes[i] = letterBytes[b%byte(len(letterBytes))]
 	}
 	return string(bytes)
+}
+
+func sendCleanupSignal() {
+	select {
+	case cleanupSignals <- struct{}{}:
+	default:
+	}
+}
+
+func cleanUpJob(ctx context.Context, logger *slog.Logger) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-cleanupSignals:
+			if lastCleanUp.Add(time.Hour * 1).Before(time.Now()) {
+				cleanupSessions(logger)
+			}
+		}
+	}
+}
+
+func cleanupSessions(logger *slog.Logger) {
+	files, err := os.ReadDir(dataDir)
+	if err != nil {
+		logger.Error("failed to read sessions for cleanup", "err", err)
+		return
+	}
+	var totalSize int64
+	oldestFiles := make([]fs.FileInfo, 0, len(files))
+	for _, file := range files {
+		stat, err := file.Info()
+		if err != nil {
+			logger.Error("failed to stat session file", "file", file.Name(), "err", err)
+			continue
+		}
+		totalSize += stat.Size()
+		oldestFiles = insertSorted(oldestFiles, stat)
+	}
+	if totalSize >= int64(maxDataDirSize) {
+		for _, file := range oldestFiles {
+			sessionPath := path.Join(dataDir, file.Name())
+			err := os.Remove(sessionPath)
+			if err != nil {
+				logger.Error("failed to remove old session file", "file", sessionPath, "err", err)
+				continue
+			}
+			totalSize -= file.Size()
+			if totalSize < maxSessionSize {
+				logger.Info("deleted enough session to keep below max data dir size", "maxDataDirSize", maxDataDirSize)
+				break
+			}
+		}
+	}
+	lastCleanUp = time.Now()
+}
+
+func insertAt[E any](data []E, i int, v E) []E {
+	if i == len(data) {
+		return append(data, v)
+	}
+
+	data = append(data[:i+1], data[i:]...)
+
+	data[i] = v
+
+	return data
+}
+
+func insertSorted[E fs.FileInfo](data []E, v E) []E {
+	i := sort.Search(len(data), func(i int) bool {
+		return data[i].ModTime().After(v.ModTime())
+	})
+	return insertAt(data, i, v)
 }
