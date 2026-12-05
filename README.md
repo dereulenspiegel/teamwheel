@@ -10,6 +10,31 @@ The server is a single binary, and the web page in `public/` is embedded at buil
 (so rebuild after changing it). Environment variables: `TEAMWHEEL_LISTENADDR` (default `:7079`),
 `TEAMWHEEL_DATADIR` (default `./data`).
 
+Or with Docker:
+
+```
+docker run -p 7079:7079 -v teamwheel-data:/app/data ghcr.io/dereulenspiegel/teamwheel:latest
+```
+
+## Releasing
+
+Versions are CalVer: `vYEAR.MONTH.N`, where `N` starts at 0 each month. Example: `v2026.12.0`.
+Tag a commit and push the tag:
+
+```
+git tag v2026.12.0
+git push origin v2026.12.0
+```
+
+[`release.yml`](.github/workflows/release.yml) then:
+1. checks the tag format
+2. runs the tests
+3. pushes the image `ghcr.io/dereulenspiegel/teamwheel` (tags `2026.12.0`, `2026.12`, `latest`)
+4. creates a GitHub release with binaries for Linux, macOS and Windows
+
+Every push and pull request runs [`ci.yml`](.github/workflows/ci.yml), which checks formatting,
+vets, tests and builds the Docker image.
+
 Open http://localhost:7079. It creates a new wheel and puts its link in the address bar:
 
 ```
