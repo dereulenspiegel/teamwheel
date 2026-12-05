@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Teamwheel</title>
+  <!-- Link previews in chat apps. The server can't read the wheel, so the preview is generic. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Teamwheel">
+  <meta property="og:title" content="Teamwheel">
+  <meta property="og:description" content="You're invited to a wheel. Open it to see who's on it and spin.">
+
+  <link rel="icon" href="logo.svg">
+  <!-- All colours, fonts, the logo and the background are in theme.css. -->
+  <link rel="stylesheet" href="theme.css">
+  <style>
+    /* Layout only. Visual values come from the variables in theme.css. */
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+    }
+
+    body {
+      background: var(--page-bg);
+      background-size: var(--page-bg-size);
+      background-attachment: fixed;
+      color: var(--ink);
+      font: 15px/1.45 var(--font-ui);
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+
+    .logo {
+      width: var(--logo-size);
+      height: var(--logo-size);
+      flex: none;
+      background: var(--logo) center / contain no-repeat;
+    }
+
+    header h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: .02em;
+      margin: 0 auto 0 0;
+    }
+
+    #status {
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #status::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    #status.ok::before {
+      background: var(--ok);
+    }
+
+    #status.busy::before {
+      background: var(--busy);
+    }
+
+    #status.err {
+      color: var(--err);
+    }
+
+    #status.err::before {
+      background: var(--err);
+    }
+
+    button {
+      font: inherit;
+      font-size: 14px;
+      color: var(--ink);
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 5px 12px;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--ink);
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      opacity: .4;
+      cursor: default;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 24px;
+      padding: 24px;
+      min-height: 0;
+    }
+
+    @media (max-width: 860px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    #stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 320px;
+    }
+
+    #wheelBox {
+      position: relative;
+      width: min(100%, calc(100vh - 120px));
+      aspect-ratio: 1;
+      max-width: 720px;
+    }
+
+    #wheel {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #spin {
+      position: absolute;
+      left: 50%;
+      top: 53%;
+      width: 17%;
+      aspect-ratio: 1;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      padding: 0;
+      border: max(3px, .5vmin) solid var(--wheel-hub-ring);
+      background: var(--wheel-hub-bg);
+      color: var(--wheel-hub-ink);
+      font-family: var(--font-wheel);
+      font-weight: 700;
+      font-size: clamp(11px, 2vmin, 18px);
+      letter-spacing: .15em;
+      transition: transform .15s;
+    }
+
+    #spin:hover:not(:disabled) {
+      border-color: var(--wheel-hub-ring);
+      transform: translate(-50%, -50%) scale(1.04);
+    }
+
+    #spin:active:not(:disabled) {
+      transform: translate(-50%, -50%) scale(.97);
+    }
+
+    #spin:disabled {
+      opacity: 1;
+    }
+
+    aside {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .card {
+      background: var(--panel-bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .card h2 {
+      font-size: 12px;
+      font-weight: 700;
+      margin: 0;
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .1em;
+    }
+
+    .card h2 .count {
+      color: var(--ink);
+    }
+
+    #names {
+      width: 100%;
+      min-height: 220px;
+      flex: 1;
+      resize: vertical;
+      background: var(--field-bg);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      font: inherit;
+      line-height: 1.6;
+    }
+
+    #names:focus {
+      outline: none;
+      border-color: var(--ink);
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    #selectedCard {
+      flex: 1;
+    }
+
+    #selected {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      overflow: auto;
+      max-height: 40vh;
+    }
+
+    #selected li {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    #selected li:last-child {
+      border-bottom: 0;
+    }
+
+    #selected .n {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      width: 1.8em;
+      text-align: right;
+      font-size: 13px;
+    }
+
+    #selected .name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #selected button {
+      padding: 2px 8px;
+      font-size: 12px;
+    }
+
+    #selected:empty::after {
+      content: "Nobody selected yet.";
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    #overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: color-mix(in srgb, var(--ink) 45%, transparent);
+      z-index: 10;
+    }
+
+    #overlay.show {
+      display: flex;
+      animation: fade .2s ease-out;
+    }
+
+    #overlay .box {
+      background: var(--panel-bg);
+      border-top: 6px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 28px 40px 32px;
+      text-align: center;
+      min-width: 300px;
+      max-width: 90vw;
+      animation: rise .3s ease-out;
+    }
+
+    #overlay .label {
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .15em;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    #winner {
+      font-size: clamp(30px, 6vw, 56px);
+      font-weight: 700;
+      margin: 6px 0 24px;
+      word-break: break-word;
+    }
+
+    #overlay .row {
+      justify-content: center;
+    }
+
+    @keyframes fade {
+      from {
+        opacity: 0;
+      }
+    }
+
+    @keyframes rise {
+      from {
+        transform: translateY(12px);
+        opacity: 0;
+      }
+    }
+
+    #loadErr {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <span class="logo" aria-hidden="true"></span>
+    <h1>Teamwheel</h1>
+    <span id="status">Loading…</span>
+    <button id="loadErr" title="Try loading the wheel again">Retry</button>
+    <button id="sound" title="Toggle tick sound">Sound on</button>
+    <button id="newWheel" title="Start a new, empty wheel in a new tab">New wheel</button>
+    <button id="share" class="primary"
+      title="Copy this wheel's link. Anyone with the link can view and edit the wheel.">Share link</button>
+  </header>
+
+  <main>
+    <section id="stage">
+      <div id="wheelBox">
+        <canvas id="wheel"></canvas>
+        <button id="spin" disabled>SPIN</button>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h2>On the wheel <span class="count" id="countP">0</span></h2>
+        <textarea id="names" spellcheck="false" placeholder="One name per line…" disabled></textarea>
+        <p class="hint">One name per line. Changes save automatically. Press Space to spin.</p>
+      </div>
+      <div class="card" id="selectedCard">
+        <h2>Selected <span class="count" id="countS">0</span></h2>
+        <ol id="selected"></ol>
+        <div class="row">
+          <button id="readdAll" disabled>Put all back</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="overlay" role="dialog" aria-modal="true" aria-labelledby="winner">
+    <div class="box">
+      <div class="label">Selected</div>
+      <div id="winner"></div>
+      <div class="row">
+        <button class="primary" id="ok">OK</button>
+        <button id="undo" title="Put this person back on the wheel">Put back</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+    // ---------------------------------------------------------------- config
+    // API base URL. Override with ?api=https://host/path or window.TEAMWHEEL_API.
+    // The default is relative to the page, so /w/<id>/ talks to /api/wheels/<id>.
+    const API_BASE = (window.TEAMWHEEL_API || new URLSearchParams(location.search).get('api') || '../../api/wheels').replace(/\/+$/, '');
+
+    const SPIN = {
+      minDuration: 4.2,     // seconds
+      maxDuration: 5.6,
+      minTurns: 4,          // full turns before landing on the result
+      maxTurns: 6,
+      drag: 0.7,            // viscous drag coefficient k (1/s): dω/dt = -a - k·ω
+    };
+
+    // ---------------------------------------------------------------- helpers
+    const $ = (id) => document.getElementById(id);
+    const TAU = Math.PI * 2;
+    const mod = (a, n) => ((a % n) + n) % n;
+
+    // Fairness: crypto RNG with rejection sampling, so no index is favored.
+    function randInt(n) {
+      const limit = Math.floor(0x100000000 / n) * n;
+      const buf = new Uint32Array(1);
+      do crypto.getRandomValues(buf); while (buf[0] >= limit);
+      return buf[0] % n;
+    }
+    function randFloat() { const b = new Uint32Array(1); crypto.getRandomValues(b); return b[0] / 0x100000000; }
+
+    // ---------------------------------------------------------------- wheel link (see API.md)
+    // A wheel link looks like  https://host/w/<id>/#<key>
+    //   <id>  is in the path. The server sees it and uses it as the storage key.
+    //   <key> is in the fragment, which browsers never send to the server. It decrypts the wheel.
+    // Both are 22 random base58 characters (about 128 bits each). Base58 has no punctuation and
+    // no look-alike characters (0/O, l/I), so links survive chat apps and Markdown intact.
+    const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+    const TOKEN_RE = /^[1-9A-HJ-NP-Za-km-z]{22}$/;
+    function randomToken(len = 22) {
+      let out = '';
+      const buf = new Uint8Array(len * 2);
+      while (out.length < len) {
+        crypto.getRandomValues(buf);
+        for (const b of buf) if (b < 232 && out.length < len) out += B58[b % 58];   // 232 = 4·58, so there's no bias
+      }
+      return out;
+    }
+
+    // Each wheel is served like a folder: /w/<id>/, with theme.css and logo.svg next to the page.
+    // The server generates the ID (GET / redirects to /w/<new id>/). The key is generated here,
+    // so the server never sees it. Other wheels are at ../<id>/, at the same depth, so all
+    // relative URLs stay valid.
+    const ID_RE = /^[A-Za-z0-9]{16,64}$/;           // IDs servers accept (see API.md)
+    const wheelHref = (id, key) => `../${id}/${location.search}#${key}`;
+
+    const wheel = { id: location.pathname.match(/\/w\/([^/]+)\/$/)?.[1] ?? '', keyText: location.hash.slice(1), key: null };
+    if (!ID_RE.test(wheel.id)) {
+      // The URL has no usable ID (hand-typed, for example). Switch to a new wheel at the same depth.
+      wheel.id = randomToken(); wheel.keyText = randomToken();
+      history.replaceState(null, '', wheelHref(wheel.id, wheel.keyText));
+    }
+    const wheelUrl = () => `${API_BASE}/${wheel.id}`;
+    // Editing the URL fragment by hand should reload with the new key.
+    window.addEventListener('hashchange', () => location.reload());
+
+    // ---------------------------------------------------------------- end-to-end encryption (see API.md)
+    const utf8 = new TextEncoder();
+    const b64u = {
+      enc: (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+      dec: (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)),
+    };
+    async function importKey(keyText) {
+      const ikm = await crypto.subtle.importKey('raw', utf8.encode(keyText), 'HKDF', false, ['deriveKey']);
+      return crypto.subtle.deriveKey(
+        { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: utf8.encode('teamwheel/v1/aes-256-gcm') },
+        ikm, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    }
+    // The wheel ID goes in as additional data, so ciphertext copied into another wheel fails to decrypt.
+    async function encryptState(obj) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf8.encode(wheel.id) },
+        wheel.key, utf8.encode(JSON.stringify(obj)));
+      return { v: 1, alg: 'A256GCM', iv: b64u.enc(iv), ct: b64u.enc(ct) };
+    }
+    async function decryptState(env) {
+      if (!env || env.v !== 1 || env.alg !== 'A256GCM') throw new Error('unknown data format');
+      const pt = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: b64u.dec(env.iv), additionalData: utf8.encode(wheel.id) },
+        wheel.key, b64u.dec(env.ct));
+      return JSON.parse(new TextDecoder().decode(pt));
+    }
+
+    // ---------------------------------------------------------------- state & persistence
+    let state = { version: 1, participants: [], selected: [] };
+    let loaded = false, dirty = false, saving = false, saveTimer = null;
+
+    function setStatus(text, cls = '') { const s = $('status'); s.textContent = text; s.className = cls; }
+
+    function normalize(doc) {
+      const strs = (a) => Array.isArray(a) ? a.filter((x) => typeof x === 'string').map((x) => x.trim()).filter(Boolean) : [];
+      return { ...(doc && typeof doc === 'object' ? doc : {}), version: 1, participants: strs(doc?.participants), selected: strs(doc?.selected) };
+    }
+
+    async function load() {
+      loaded = false; setUiEnabled();
+      $('loadErr').style.display = 'none';
+      setStatus('Loading…', 'busy');
+      if (!crypto.subtle) { setStatus('Encryption needs HTTPS (or localhost)', 'err'); return; }
+      try {
+        const r = await fetch(wheelUrl(), { cache: 'no-store' });
+        if (r.status === 404) {
+          // Nothing saved under this ID yet, so it's a new wheel. If the link has no key, create one.
+          if (!TOKEN_RE.test(wheel.keyText)) {
+            wheel.keyText = randomToken();
+            history.replaceState(null, '', '#' + wheel.keyText);
+          }
+          wheel.key = await importKey(wheel.keyText);
+          state = normalize({});
+        } else if (!r.ok) {
+          throw new Error('HTTP ' + r.status);
+        } else {
+          // Do NOT allow edits after a failure here. Saving would overwrite the real wheel.
+          if (!TOKEN_RE.test(wheel.keyText)) throw new Error('the link is incomplete: the part after # is missing');
+          wheel.key = await importKey(wheel.keyText);
+          const env = await r.json();
+          try { state = normalize(await decryptState(env)); }
+          catch { throw new Error('cannot decrypt. Is the link complete?'); }
+        }
+        loaded = true;
+        setStatus(r.status === 404 ? 'New wheel' : 'Loaded', 'ok');
+        renderAll(true);
+      } catch (e) {
+        setStatus('Could not load wheel (' + e.message + ')', 'err');
+        $('loadErr').style.display = '';
+      }
+    }
+
+    function scheduleSave() {
+      if (!loaded) return;
+      dirty = true;
+      setStatus('Unsaved changes…', 'busy');
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(flush, 400);
+    }
+
+    async function flush() {
+      clearTimeout(saveTimer); saveTimer = null;
+      if (saving || !dirty || !loaded) return;
+      saving = true; dirty = false;
+      setStatus('Saving…', 'busy');
+      let failed = false;
+      try {
+        const body = JSON.stringify(await encryptState(state));
+        const r = await fetch(wheelUrl(), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+      } catch (e) {
+        failed = true; dirty = true;
+        setStatus('Save failed (' + e.message + '), retrying…', 'err');
+        saveTimer = setTimeout(flush, 3000);
+      } finally {
+        saving = false;
+      }
+      if (!failed) {
+        if (dirty) flush(); else setStatus('Saved', 'ok');
+      }
+    }
+
+    window.addEventListener('beforeunload', (e) => { if (dirty || saving) e.preventDefault(); });
+
+    // ---------------------------------------------------------------- UI rendering
+    const namesEl = $('names');
+
+    function setUiEnabled() {
+      const busy = spinning || !loaded;
+      namesEl.disabled = busy;
+      $('spin').disabled = busy || state.participants.length === 0;
+      $('readdAll').disabled = busy || state.selected.length === 0;
+      document.querySelectorAll('#selected button').forEach((b) => (b.disabled = busy));
+    }
+
+    function renderAll(syncTextarea) {
+      if (syncTextarea) namesEl.value = state.participants.join('\n') + (state.participants.length ? '\n' : '');
+      $('countP').textContent = state.participants.length;
+      $('countS').textContent = state.selected.length;
+      const ol = $('selected');
+      ol.replaceChildren(...state.selected.map((name, i) => {
+        const li = document.createElement('li');
+        const n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1 + '.';
+        const s = document.createElement('span'); s.className = 'name'; s.textContent = name; s.title = name;
+        const b = document.createElement('button'); b.textContent = 'Put back'; b.title = 'Put back on the wheel';
+        b.onclick = () => readd(i);
+        li.append(n, s, b);
+        return li;
+      }));
+      ol.scrollTop = ol.scrollHeight;
+      buildWheel();
+      setUiEnabled();
+    }
+
+    namesEl.addEventListener('input', () => {
+      state.participants = namesEl.value.split('\n').map((s) => s.trim()).filter(Boolean);
+      renderAll(false);
+      scheduleSave();
+    });
+    namesEl.addEventListener('blur', () => { if (dirty) flush(); });
+
+    function readd(i) {
+      if (spinning) return;
+      const [name] = state.selected.splice(i, 1);
+      state.participants.push(name);
+      renderAll(true); scheduleSave();
+    }
+    $('readdAll').onclick = () => {
+      if (spinning) return;
+      state.participants.push(...state.selected);
+      state.selected = [];
+      renderAll(true); scheduleSave();
+    };
+
+    // Share: on phones, open the system share sheet. Everywhere else, copy the link to the clipboard.
+    $('share').onclick = async () => {
+      if (dirty) flush();                                   // send pending edits so recipients see them
+      const url = location.href;
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+        try { await navigator.share({ title: document.title, url }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+      }
+      try { await navigator.clipboard.writeText(url); flash($('share'), 'Link copied'); }
+      catch { prompt('Copy this link:', url); }
+    };
+    $('newWheel').onclick = () => window.open(wheelHref(randomToken(), randomToken()), '_blank');
+    $('loadErr').onclick = load;
+    function flash(btn, text) { const t = btn.textContent; btn.textContent = text; setTimeout(() => (btn.textContent = t), 1200); }
+
+    // ---------------------------------------------------------------- theme (read from CSS variables in theme.css)
+    let theme = null;
+    function readTheme() {
+      const cs = getComputedStyle(document.documentElement);
+      const v = (name, fallback = '') => cs.getPropertyValue(name).trim() || fallback;
+      const num = (name, fallback) => { const x = parseFloat(v(name)); return Number.isFinite(x) ? x : fallback; };
+      const ink = v('--ink', '#141414');
+      const segs = [];
+      for (let i = 1; ; i++) {
+        const bg = v(`--seg-${i}`);
+        if (!bg) break;
+        segs.push({ bg, ink: v(`--seg-${i}-ink`, ink) });
+      }
+      if (!segs.length) segs.push({ bg: '#141414', ink: '#ffffff' }, { bg: '#ffffff', ink: '#141414' });
+      theme = {
+        segs, ink,
+        rim: v('--wheel-rim', ink), rimWidth: num('--wheel-rim-width', 0.018),
+        line: v('--wheel-line', '#ffffff'), lineWidth: num('--wheel-line-width', 0.004),
+        peg: v('--wheel-peg', '#ffffff'),
+        pointer: v('--wheel-pointer', ink), pointerOutline: v('--wheel-pointer-outline', '#ffffff'),
+        empty: v('--wheel-empty', '#e4dfd4'), emptyInk: v('--wheel-empty-ink', '#6e6a62'),
+        font: v('--font-wheel', 'sans-serif'), fontWeight: v('--wheel-font-weight', '600'),
+      };
+    }
+    function refreshTheme() { readTheme(); buildWheel(); }
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', refreshTheme);
+    document.fonts?.ready.then(refreshTheme);
+
+    // ---------------------------------------------------------------- wheel drawing
+    const canvas = $('wheel');
+    const ctx = canvas.getContext('2d');
+    let rotation = 0;            // radians, clockwise
+    let wheelImg = null;         // pre-rendered wheel (offscreen canvas)
+    let geo = null;              // geometry in device pixels
+
+    // Pick slice colours in theme order. Neighbouring slices, including the last and the first, never match.
+    function segmentColors(n) {
+      const m = theme.segs.length;
+      const idx = Array.from({ length: n }, (_, i) => i % m);
+      if (n > 1 && idx[n - 1] === idx[0]) {
+        const alt = theme.segs.findIndex((_, j) => j !== idx[0] && j !== idx[n - 2]);
+        if (alt >= 0) idx[n - 1] = alt;
+      }
+      return idx.map((j) => theme.segs[j]);
+    }
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      const size = Math.round(canvas.clientWidth * dpr);
+      if (!size) return;
+      if (canvas.width !== size) { canvas.width = canvas.height = size; buildWheel(); }
+      else draw();
+    }
+    new ResizeObserver(resize).observe(canvas);
+
+    function buildWheel() {
+      const S = canvas.width;
+      if (!S) return;
+      if (!theme) readTheme();
+      const T = theme;
+      const rim = Math.max(2, S * T.rimWidth), lw = Math.max(1, S * T.lineWidth);
+      const R = S * 0.44, cx = S / 2, cy = S * 0.53;   // #spin's `top: 53%` must match cy
+      geo = { S, R, rim, cx, cy, pegR: R - rim * 0.9, hubR: S * 0.085 };
+      const names = state.participants, n = names.length;
+      const half = Math.ceil(R + rim + 2);
+      const off = document.createElement('canvas');
+      off.width = off.height = half * 2;
+      const g = off.getContext('2d');
+      g.translate(half, half);
+
+      if (n === 0) {
+        g.fillStyle = T.empty; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill();
+        g.fillStyle = T.emptyInk; g.font = `${T.fontWeight} ${Math.round(R * 0.065)}px ${T.font}`;
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('Add participants', 0, -R * 0.45);
+      } else {
+        const seg = TAU / n, cols = segmentColors(n);
+        // slices
+        for (let i = 0; i < n; i++) {
+          g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, i * seg, (i + 1) * seg); g.closePath();
+          g.fillStyle = cols[i].bg; g.fill();
+        }
+        // dividing lines
+        if (n > 1) {
+          g.strokeStyle = T.line; g.lineWidth = lw; g.lineCap = 'round';
+          for (let i = 0; i < n; i++) {
+            g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(i * seg) * R, Math.sin(i * seg) * R); g.stroke();
+          }
+        }
+        // labels: read from the centre outwards, right-aligned towards the rim
+        const inner = geo.hubR * 1.35, outer = R - rim * 2.2, len = outer - inner;
+        const fs = Math.max(7, Math.min(R * 0.07, seg * (inner + len * 0.55) * 0.55));
+        g.font = `${T.fontWeight} ${fs}px ${T.font}`;
+        g.textAlign = 'right'; g.textBaseline = 'middle';
+        for (let i = 0; i < n; i++) {
+          g.save(); g.rotate((i + 0.5) * seg);
+          g.fillStyle = cols[i].ink;
+          let t = names[i];
+          if (g.measureText(t).width > len) {
+            while (t.length > 1 && g.measureText(t + '…').width > len) t = t.slice(0, -1);
+            t += '…';
+          }
+          g.fillText(t, outer, 0);
+          g.restore();
+        }
+        // pegs on the slice borders
+        const pr = Math.max(1.5, Math.min(rim * 0.32, seg * R * 0.12));
+        g.fillStyle = T.peg;
+        for (let i = 0; i < n; i++) {
+          g.beginPath(); g.arc(Math.cos(i * seg) * geo.pegR, Math.sin(i * seg) * geo.pegR, pr, 0, TAU); g.fill();
+        }
+      }
+      // rim: a single solid ring, with a thin inner line to separate it from dark slices
+      g.lineWidth = rim; g.strokeStyle = T.rim;
+      g.beginPath(); g.arc(0, 0, R + rim / 2, 0, TAU); g.stroke();
+      g.lineWidth = lw * 0.75; g.strokeStyle = T.line;
+      g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke();
+
+      wheelImg = off;
+      draw();
+    }
+
+    let flap = 0, flapVel = 0; // pointer flap angle (rad) and angular velocity
+
+    function draw() {
+      if (!wheelImg || !geo) return;
+      const { S, R, rim, cx, cy } = geo;
+      ctx.clearRect(0, 0, S, S);
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(rotation);
+      ctx.drawImage(wheelImg, -wheelImg.width / 2, -wheelImg.height / 2);
+      ctx.restore();
+      // pointer: a simple triangle at 12 o'clock that pivots at its top edge
+      const top = cy - R - rim * 2.2, L = rim * 4.6, W = rim * 1.6;
+      ctx.save(); ctx.translate(cx, top); ctx.rotate(flap);
+      ctx.beginPath(); ctx.moveTo(-W, 0); ctx.lineTo(W, 0); ctx.lineTo(0, L); ctx.closePath();
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(2, rim * 0.35); ctx.strokeStyle = theme.pointerOutline; ctx.stroke();
+      ctx.fillStyle = theme.pointer; ctx.fill();
+      ctx.restore();
+    }
+
+    // ---------------------------------------------------------------- sound
+    let soundOn = localStorage.getItem('teamwheel.sound') !== 'off';
+    let audio = null, lastTick = 0;
+    function updateSoundBtn() { $('sound').textContent = soundOn ? 'Sound on' : 'Sound off'; }
+    updateSoundBtn();
+    $('sound').onclick = () => { soundOn = !soundOn; localStorage.setItem('teamwheel.sound', soundOn ? 'on' : 'off'); updateSoundBtn(); };
+    function tick(strength) {
+      if (!soundOn || !audio) return;
+      const now = audio.currentTime;
+      if (now - lastTick < 0.025) return;
+      lastTick = now;
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'triangle'; o.frequency.value = 1800 + Math.random() * 300;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.12 * Math.min(1, 0.4 + strength), now + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+      o.connect(g).connect(audio.destination); o.start(now); o.stop(now + 0.05);
+    }
+
+    // ---------------------------------------------------------------- spin physics
+    // The wheel slows down from bearing friction (constant torque, a) plus air drag
+    // (proportional to speed, k): dω/dt = -a - kω. With ω(0)=ω0 this gives
+    //   θ(t) = (ω0 + a/k)(1 - e^{-kt})/k - (a/k)·t,  stopping at T = ln(1 + kω0/a)/k.
+    // We pick the stop time T and the total angle D, then solve for a and ω0:
+    //   a  = D / ((e^{kT} - 1)/k² - T/k),   ω0 = a(e^{kT} - 1)/k
+    // The result is picked first with an unbiased crypto RNG, and the physics only animates there.
+    let spinning = false;
+
+    function spin() {
+      const n = state.participants.length;
+      if (spinning || !loaded || n === 0) return;
+      if (!audio && soundOn) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch { } }
+      audio?.resume?.();
+
+      const winnerIndex = randInt(n);
+      const seg = TAU / n;
+      const within = 0.12 + randFloat() * 0.76;                 // where in the slice it stops
+      // The pointer sits at canvas angle -π/2. A wheel-frame angle φ is under the pointer when rotation = -π/2 - φ.
+      const targetRot = mod(-Math.PI / 2 - (winnerIndex + within) * seg, TAU);
+      const turns = SPIN.minTurns + randInt(SPIN.maxTurns - SPIN.minTurns + 1);
+      const D = turns * TAU + mod(targetRot - rotation, TAU);
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const T = reduced ? 1.5 : SPIN.minDuration + randFloat() * (SPIN.maxDuration - SPIN.minDuration);
+      const k = SPIN.drag, ekT = Math.exp(k * T);
+      const a = D / ((ekT - 1) / (k * k) - T / k);
+      const w0 = a * (ekT - 1) / k;
+      const theta = (t) => (w0 + a / k) * (1 - Math.exp(-k * t)) / k - (a / k) * t;
+      const omega = (t) => (w0 + a / k) * Math.exp(-k * t) - a / k;
+
+      const start = rotation;
+      let t0 = null, prevPeg = null;
+      spinning = true; setUiEnabled();
+
+      function frame(now) {
+        if (t0 === null) t0 = now;
+        const t = Math.min((now - t0) / 1000, T);
+        rotation = start + theta(t);
+        const w = Math.max(0, omega(t));
+        updateFlap(seg, w);
+        draw();
+        if (t < T) requestAnimationFrame(frame);
+        else { rotation = mod(start + D, TAU); finish(winnerIndex); settleFlap(); }
+      }
+
+      // The pointer flap is pushed sideways by the peg coming towards it and springs back after the peg passes.
+      let lastNow = null;
+      function updateFlap(seg, w) {
+        const { pegR, rim } = geo;
+        const phi = mod(-Math.PI / 2 - rotation, TAU);           // wheel-frame angle under the pointer
+        const peg = Math.floor(phi / seg);
+        if (prevPeg !== null && peg !== prevPeg) tick(w / 20);
+        prevPeg = peg;
+        const contact = rim * 2.2;                                 // arc length at which a peg touches the flap
+        const dist = (phi - peg * seg) * pegR;                     // arc distance to the approaching peg
+        const push = n > 0 && dist < contact ? -(1 - dist / contact) * 0.5 : 0;
+        const now = performance.now(), dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0.016;
+        lastNow = now;
+        // A damped spring pulls the flap back to rest, and the peg acts as a one-sided constraint.
+        flapVel += (-260 * flap - 16 * flapVel) * dt;
+        flap += flapVel * dt;
+        if (flap > push && push < 0) { flap = push; flapVel = Math.min(flapVel, 0); }
+      }
+      function settleFlap() {
+        let last = performance.now();
+        (function relax(now) {
+          const dt = Math.min(0.05, (now - last) / 1000); last = now;
+          flapVel += (-260 * flap - 16 * flapVel) * dt; flap += flapVel * dt;
+          draw();
+          if (!spinning && (Math.abs(flap) > 0.002 || Math.abs(flapVel) > 0.01)) requestAnimationFrame(relax);
+          else if (!spinning) { flap = 0; flapVel = 0; draw(); }
+        })(last);
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    let lastResult = null; // { name, index, selIndex } for undo
+
+    function finish(index) {
+      spinning = false;
+      const [name] = state.participants.splice(index, 1);
+      state.selected.push(name);
+      lastResult = { name, index, selIndex: state.selected.length - 1 };
+      renderAll(true);
+      scheduleSave(); flush();
+      $('winner').textContent = name;
+      $('overlay').classList.add('show');
+      $('ok').focus();
+    }
+
+    function closeOverlay() { $('overlay').classList.remove('show'); $('spin').focus(); }
+    $('ok').onclick = closeOverlay;
+    $('undo').onclick = () => {
+      const r = lastResult;
+      if (r && state.selected[r.selIndex] === r.name) {
+        state.selected.splice(r.selIndex, 1);
+        state.participants.splice(Math.min(r.index, state.participants.length), 0, r.name);
+        renderAll(true); scheduleSave();
+      }
+      lastResult = null;
+      closeOverlay();
+    };
+    $('overlay').addEventListener('click', (e) => { if (e.target.id === 'overlay') closeOverlay(); });
+
+    $('spin').onclick = spin;
+    document.addEventListener('keydown', (e) => {
+      if ($('overlay').classList.contains('show')) { if (e.key === 'Escape') closeOverlay(); return; }
+      const tag = document.activeElement?.tagName;
+      if (e.code === 'Space' && tag !== 'TEXTAREA' && tag !== 'INPUT' && tag !== 'BUTTON') { e.preventDefault(); spin(); }
+    });
+
+    load();
+  </script>
+</body>
+
+</html>

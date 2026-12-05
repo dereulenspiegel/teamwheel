@@ -1,0 +1,66 @@
+/* ==========================================================================
+   TEAMWHEEL THEME
+   Edit this file to change the look. The page layout lives in index.html.
+   Every value here is a plain CSS custom property. Any valid CSS colour works
+   (hex, rgb(), hsl(), named colours). The wheel canvas reads these values too.
+   ========================================================================== */
+
+:root {
+  /* ---- Brand -------------------------------------------------------------- */
+  --logo: url("logo.svg");          /* header logo; set to `none` to hide */
+  --logo-size: 28px;
+  --font-ui: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  --font-wheel: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+
+  /* ---- Page --------------------------------------------------------------- */
+  --page-bg: #f4f1ea;               /* colour, gradient or url("background.jpg") */
+  --page-bg-size: cover;
+  --ink: #141414;                   /* main text */
+  --muted: #6e6a62;                 /* secondary text */
+  --line: #d8d2c6;                  /* borders and dividers */
+  --panel-bg: #fffdf8;              /* side panels and dialog */
+  --field-bg: #ffffff;              /* text box */
+  --accent: #c8102e;                /* highlights and primary button */
+  --accent-ink: #ffffff;            /* text on accent */
+  --ok: #2e7d4f;
+  --busy: #e0a100;
+  --err: #c8102e;
+  --radius: 4px;
+
+  /* ---- Wheel -------------------------------------------------------------- */
+  --wheel-rim: #141414;             /* outer ring */
+  --wheel-rim-width: 0.018;         /* as a fraction of the wheel size */
+  --wheel-line: #fffdf8;            /* lines between slices */
+  --wheel-line-width: 0.004;        /* as a fraction of the wheel size */
+  --wheel-peg: #fffdf8;             /* dots on the slice borders; `transparent` hides them */
+  --wheel-pointer: #141414;
+  --wheel-pointer-outline: #fffdf8;
+  --wheel-hub-bg: #141414;          /* centre SPIN button */
+  --wheel-hub-ink: #fffdf8;
+  --wheel-hub-ring: #fffdf8;
+  --wheel-empty: #e4dfd4;           /* wheel shown when nobody is on it */
+  --wheel-empty-ink: #6e6a62;
+  --wheel-font-weight: 600;
+
+  /* ---- Slice colours ------------------------------------------------------ */
+  /* Slices use these colours in order and then start over. Add or remove pairs
+     freely, but keep the numbers consecutive (--seg-1, --seg-2, ...).
+     Each colour needs a matching text colour (--seg-N-ink). */
+  --seg-1: #141414;  --seg-1-ink: #fffdf8;   /* black  */
+  --seg-2: #c8102e;  --seg-2-ink: #ffffff;   /* red    */
+  --seg-3: #fffdf8;  --seg-3-ink: #141414;   /* paper  */
+  --seg-4: #1d3f8f;  --seg-4-ink: #ffffff;   /* blue   */
+  --seg-5: #f2b705;  --seg-5-ink: #141414;   /* yellow */
+  --seg-6: #2e6b4f;  --seg-6-ink: #ffffff;   /* green  */
+}
+
+/* Example: a dark variant. Uncomment it to switch automatically with the OS setting.
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page-bg: #121212; --ink: #f4f1ea; --muted: #9a958c; --line: #2c2a27;
+    --panel-bg: #1b1a18; --field-bg: #121212;
+    --wheel-rim: #f4f1ea; --wheel-pointer: #f4f1ea; --wheel-pointer-outline: #121212;
+    --wheel-hub-bg: #f4f1ea; --wheel-hub-ink: #121212; --wheel-hub-ring: #121212;
+  }
+}
+*/
