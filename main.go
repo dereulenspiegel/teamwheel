@@ -75,7 +75,7 @@ func main() {
 			return
 		}
 		httpFileServer := http.FileServerFS(publicFiles)
-		mux.HandleFunc("GET /", createSessionID)
+		mux.HandleFunc("GET /w/{$}", createSessionID)
 		mux.Handle("GET /w/", stripWheelPrefix(`^/w/[\d\w]+/`, httpFileServer.ServeHTTP))
 		mux.HandleFunc("GET /api/wheels/{sessionID}", getSession)
 		mux.HandleFunc("PUT /api/wheels/{sessionID}", writeSession)
